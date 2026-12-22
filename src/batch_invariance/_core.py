@@ -81,6 +81,14 @@ def _input_keys(
     return keys
 
 
+def _snapshot(output: OutputT) -> OutputT:
+    """Copy an output so that later processor calls cannot change what was observed."""
+    try:
+        return copy.deepcopy(output)
+    except Exception:
+        return output  # Not copyable: compare the object itself.
+
+
 def _run_pass(
     processor: Callable[[list[InputT]], Sequence[OutputT]],
     records: Sequence[InputT],
@@ -107,6 +115,7 @@ def _run_pass(
         except Exception as exc:
             errors.append(BatchError(batch_index, "exception", _type_name(exc)))
             continue
+        snapshots = tuple(_snapshot(output) for output in produced)
 
         if keys is None or key_output is None:
             if len(produced) != len(indices):
@@ -116,12 +125,12 @@ def _run_pass(
                     )
                 )
             else:
-                outputs.update(zip(indices, produced, strict=True))
+                outputs.update(zip(indices, snapshots, strict=True))
             continue
 
         output_keys = [canonical_key(key_output(output)) for output in produced]
         counts = Counter(output_keys)
-        by_key = dict(zip(output_keys, produced, strict=True))
+        by_key = dict(zip(output_keys, snapshots, strict=True))
         for index in indices:
             count = counts[keys[index]]
             if count == 1:

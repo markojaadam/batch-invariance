@@ -131,6 +131,36 @@ def test_repeat_that_fails_or_misaligns_is_nondeterministic(second: str) -> None
     assert (report.nondeterministic, report.repeat_differences) == (True, 2)
 
 
+@pytest.mark.parametrize("keyed", [False, True])
+def test_reused_output_objects_are_detected(keyed: bool) -> None:
+    buffers: dict[int, dict[str, int]] = {}
+
+    def reuse(batch: list[int]) -> list[dict[str, int]]:
+        out = []
+        for x in batch:
+            buffer = buffers.setdefault(x, {})
+            buffer.update(id=x, size=len(batch))
+            out.append(buffer)
+        return out
+
+    kwargs: dict[str, Any] = {}
+    if keyed:
+        kwargs = {"key_input": lambda x: x, "key_output": lambda out: out["id"]}
+    report = check(reuse, [1, 2], batch_sizes=(1, 2), **kwargs)
+    assert report.status == "variant"
+    assert report.runs[1].different_indices == (0, 1)
+
+
+def test_uncopyable_output_is_kept_by_reference() -> None:
+    class Uncopyable:
+        def __deepcopy__(self, memo: object) -> Uncopyable:
+            raise TypeError("no copy")
+
+    value = Uncopyable()
+    report = check(lambda batch: [value] * len(batch), [1, 2], batch_sizes=(1, 2))
+    assert report.status == "invariant"
+
+
 def test_check_repeat_false_skips_repeat() -> None:
     calls = 0
 

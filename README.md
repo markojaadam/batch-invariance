@@ -49,6 +49,9 @@ approx(rel=1e-9, abs=0.0)
   different keys.
 - The result of `processor` must be a `collections.abc.Sequence`. Generators, sets and array
   types that are not registered as sequences are reported as errors; convert them to a list.
+- Each output is copied with `copy.deepcopy` right after the call that returned it, so a processor
+  that reuses and mutates output objects cannot change earlier observations. An output that cannot
+  be copied is kept by reference. `key_output` receives the original object.
 - The default equality is type-strict and recursive over lists, tuples, dicts and sets, and treats
   NaN as equal to NaN. Other objects are compared with `==`, which must return a `bool`;
   otherwise `TypeError` asks you to pass `equal`. Your `equal` must return a `bool` too.
@@ -115,9 +118,10 @@ Alignment issue kinds:
 - No parallel execution; batches are processed one after another.
 - No model or network integration.
 - Records are never reordered or shuffled, so only consecutive slices are tested.
-- Outputs are not copied. A processor that reuses and mutates output objects between calls can
-  hide differences.
-- Objects without their own `==` compare by identity and will be reported as different. The same
+- Outputs that cannot be deep-copied are kept by reference; a processor that reuses and mutates
+  such objects between calls can hide differences.
+- Copyable objects without their own `==` compare by identity and will be reported as different,
+  even if the processor returns the same instance each time; pass `equal` for them. The same
   applies to NaN stored inside objects that are not lists, tuples, dicts or sets (for example
   dataclass fields).
 - Very deeply nested or self-referencing outputs raise `RecursionError`.
@@ -131,7 +135,7 @@ Alignment issue kinds:
 
 For `n` records, `processor` is called `ceil(n / size)` times for each batch size, plus
 `ceil(n / baseline)` calls for the repeat. Every record is processed once per size (twice for the
-baseline), and aligned outputs of the baseline and the current size are held in memory.
+baseline), and copies of the aligned outputs of the baseline and the current size are held in memory.
 `max_records` (default 10,000) limits input: one record more raises `LimitExceeded`, a
 `ValueError`. `max_examples` (default 5) limits each example list in a run; the counts are
 complete.
