@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import sys
 from collections import Counter
 from collections.abc import Callable, Hashable, Iterable, Sequence
 from dataclasses import dataclass
@@ -202,7 +203,7 @@ def check(
         max_records,
         max_examples,
     )
-    items = list(islice(records, max_records + 1))
+    items = list(islice(records, min(max_records + 1, sys.maxsize)))
     if len(items) > max_records:
         raise LimitExceeded(f"more than max_records={max_records} records")
     keys = None if key_input is None else _input_keys(items, key_input)
@@ -212,8 +213,14 @@ def check(
     baseline = _run_pass(processor, items, baseline_size, keys, key_output, copy_inputs)
     repeat_differences = 0
     if check_repeat:
-        repeat = _run_pass(processor, items, baseline_size, keys, key_output, copy_inputs)
-        repeat_differences = _repeat_differences(baseline, repeat, len(items), baseline_size, same)
+        # Not bound to a name, so that the repeated outputs are freed before the other sizes.
+        repeat_differences = _repeat_differences(
+            baseline,
+            _run_pass(processor, items, baseline_size, keys, key_output, copy_inputs),
+            len(items),
+            baseline_size,
+            same,
+        )
 
     runs: list[Run] = []
     for position, size in enumerate(sizes):
@@ -247,8 +254,12 @@ def check(
         status = "inconclusive"
     elif any(run.different or run.alignment_issue_count for run in runs):
         status = "variant"
-    elif any(run.error_count for run in runs) or not any(run.compared for run in runs):
-        # Also covers empty input and a single batch size: nothing was compared.
+    elif any(run.error_count for run in runs) or not any(
+        run.compared and min(run.batch_size, len(items)) != min(baseline_size, len(items))
+        for run in runs
+    ):
+        # Sizes that both cover all records give the same batches, so comparing them says
+        # nothing about batching. Also covers empty input and a single batch size.
         status = "inconclusive"
     else:
         status = "invariant"

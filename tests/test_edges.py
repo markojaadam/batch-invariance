@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 import math
+import sys
+from collections import OrderedDict
 from collections.abc import Iterator
 from decimal import Decimal
 from typing import Any
@@ -302,3 +304,41 @@ def test_callback_exceptions_propagate(name: str) -> None:
 def test_equal_must_return_bool() -> None:
     with pytest.raises(TypeError, match="must return a bool"):
         check(identity, [1], equal=lambda a, b: 1)  # type: ignore[arg-type, return-value]
+
+
+@pytest.mark.parametrize(
+    ("records", "sizes"), [([1], (1, 8, 32)), ([1, 2, 3], (8, 32)), ([1, 2, 3], (3, 4))]
+)
+def test_identical_partitions_are_inconclusive(records: list[int], sizes: tuple[int, ...]) -> None:
+    assert check(identity, records, batch_sizes=sizes).status == "inconclusive"
+
+
+@pytest.mark.parametrize("sizes", [(8, 2), (2, 8), (8, 32, 1)])
+def test_one_differing_partition_is_enough(sizes: tuple[int, ...]) -> None:
+    assert check(identity, [1, 2, 3], batch_sizes=sizes).status == "invariant"
+
+
+def _nan() -> float:
+    return float("nan")
+
+
+@pytest.mark.parametrize(
+    ("a", "b"),
+    [
+        ({_nan(): 2, _nan(): 2}, {_nan(): 1, _nan(): 2}),
+        ({_nan(), _nan(), (_nan(),)}, {_nan(), (_nan(),), (_nan(),)}),
+        (OrderedDict(a=1, b=2), OrderedDict(b=2, a=1)),
+    ],
+)
+def test_no_false_invariant_for_nan_keys_and_order(a: object, b: object) -> None:
+    report = check(
+        lambda batch: [a if len(batch) == 1 else b for _ in batch],
+        [0, 1],
+        batch_sizes=(1, 2),
+        check_repeat=False,
+    )
+    assert report.status == "variant"
+
+
+def test_huge_max_records() -> None:
+    assert check(identity, [1, 2], max_records=sys.maxsize).records == 2

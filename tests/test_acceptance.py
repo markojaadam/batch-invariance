@@ -152,7 +152,7 @@ def test_ac07_array_like_equality_raises() -> None:
 
     with pytest.raises(TypeError, match="pass an 'equal' function"):
         check(processor, [1])
-    assert check(processor, [1], equal=lambda a, b: True).status == "invariant"
+    assert check(processor, [1, 2], equal=lambda a, b: True).status == "invariant"
 
 
 def test_ac07_mutating_processor_is_isolated() -> None:

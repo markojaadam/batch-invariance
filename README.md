@@ -39,8 +39,9 @@ approx(rel=1e-9, abs=0.0)
 ```
 
 - `batch_sizes`: unique positive ints; the first is the baseline. Batches are consecutive slices
-  and the last may be partial. Give at least two sizes: with one, nothing is compared across
-  partitionings.
+  and the last may be partial. At least one size must split the records differently from the
+  baseline: a single size, or sizes that all cover every record, compare nothing across
+  partitionings and give `inconclusive`.
 - `processor` receives a new list per call, deep-copied unless `copy_inputs=False`. With
   `copy_inputs=False` a processor that mutates records mutates your objects.
 - Alignment is positional: a batch must return as many outputs as it received records. Give both
@@ -53,7 +54,8 @@ approx(rel=1e-9, abs=0.0)
   that reuses and mutates output objects cannot change earlier observations. An output that cannot
   be copied is kept by reference. `key_output` receives the original object.
 - The default equality is type-strict and recursive over lists, tuples, dicts and sets, and treats
-NaN as equal to NaN. Other objects are compared with `==`, which must return a `bool`;
+NaN as equal to NaN. Key order matters only for `OrderedDict`. A dict with several NaN keys is
+  never equal. Other objects are compared with `==`, which must return a `bool`;
   otherwise `TypeError` asks you to pass `equal`. Your `equal` must return a `bool` too.
 - `approx` returns an `equal` function that applies `math.isclose` to floats inside lists, tuples
   and dict values. Everything else is compared exactly.
@@ -104,8 +106,10 @@ Alignment issue kinds:
 1. `inconclusive` if `nondeterministic`.
 2. `variant` if any run has a difference or an alignment issue (including the baseline run), even
    when some other batch failed.
-3. `inconclusive` if any batch failed or no record was compared (this includes empty input and a
-   single batch size).
+3. `inconclusive` if any batch failed, or no record was compared between two different
+   partitionings (this includes empty input, a single record, a single batch size, and sizes that
+   are all at least `records`). `compared` can still be above 0 when several sizes give the same
+   batches as the baseline.
 4. `invariant` otherwise.
 
 `invariant` means only that no difference was seen for these records, sizes and record order.
@@ -124,6 +128,8 @@ Alignment issue kinds:
   even if the processor returns the same instance each time; pass `equal` for them. The same
   applies to NaN stored inside objects that are not lists, tuples, dicts or sets (for example
   dataclass fields).
+- Subclasses of list, tuple, dict and set are compared by their contents: extra attributes and
+  custom `==` are ignored. Pass `equal` if they matter.
 - Very deeply nested or self-referencing outputs raise `RecursionError`.
 
 ## Alternatives
@@ -135,7 +141,8 @@ Alignment issue kinds:
 
 For `n` records, `processor` is called `ceil(n / size)` times for each batch size, plus
 `ceil(n / baseline)` calls for the repeat. Every record is processed once per size (twice for the
-baseline), and copies of the aligned outputs of the baseline and the current size are held in memory.
+baseline with `check_repeat`). Copies of the outputs of at most two passes are held in memory at
+once.
 `max_records` (default 10,000) limits input: one record more raises `LimitExceeded`, a
 `ValueError`. `max_examples` (default 5) limits each example list in a run; the counts are
 complete.

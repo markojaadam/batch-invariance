@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "batch-invariance"
-version = "0.1.0"
+version = "0.1.1"
 description = "Test whether processing output changes with batch partitioning."
 readme = "README.md"
 requires-python = ">=3.11"

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections import Counter, OrderedDict
 from collections.abc import Callable, Hashable
 from decimal import Decimal
 from typing import Any
@@ -36,13 +37,17 @@ def _equal(a: Any, b: Any, rel: float, abs_: float) -> bool:
         if len(a) != len(b):
             return False
         other = {canonical_key(key): value for key, value in b.items()}
+        if len(other) != len(b):
+            return False  # Several NaN keys cannot be paired up: do not guess.
+        if isinstance(a, OrderedDict) and list(map(canonical_key, a)) != list(other):
+            return False
         for key, value in a.items():
             tagged = canonical_key(key)
             if tagged not in other or not _equal(value, other[tagged], rel, abs_):
                 return False
         return True
     if isinstance(a, set | frozenset):
-        return len(a) == len(b) and {canonical_key(x) for x in a} == {canonical_key(x) for x in b}
+        return Counter(map(canonical_key, a)) == Counter(map(canonical_key, b))
     result = a == b
     if not isinstance(result, bool):
         raise TypeError(
