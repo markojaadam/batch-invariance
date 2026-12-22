@@ -6,7 +6,7 @@ A batch processor's output for one record should not depend on which other recor
 batch. `check` runs your processor over the same records at several batch sizes and reports the
 positions where the outputs differ from those of the first (baseline) size.
 
-Status: pre-release. Python 3.11 or later, no runtime dependencies.
+Python 3.11 or later, no runtime dependencies.
 
 ## Install
 
@@ -53,7 +53,7 @@ approx(rel=1e-9, abs=0.0)
   that reuses and mutates output objects cannot change earlier observations. An output that cannot
   be copied is kept by reference. `key_output` receives the original object.
 - The default equality is type-strict and recursive over lists, tuples, dicts and sets, and treats
-  NaN as equal to NaN. Other objects are compared with `==`, which must return a `bool`;
+NaN as equal to NaN. Other objects are compared with `==`, which must return a `bool`;
   otherwise `TypeError` asks you to pass `equal`. Your `equal` must return a `bool` too.
 - `approx` returns an `equal` function that applies `math.isclose` to floats inside lists, tuples
   and dict values. Everything else is compared exactly.
