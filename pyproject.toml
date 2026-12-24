@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "batch-invariance"
-version = "0.1.1"
+version = "0.1.2"
 description = "Test whether processing output changes with batch partitioning."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -17,6 +17,11 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = []
+
+[project.urls]
+Repository = "https://github.com/markojaadam/batch-invariance"
+Issues = "https://github.com/markojaadam/batch-invariance/issues"
+Changelog = "https://github.com/markojaadam/batch-invariance/blob/main/CHANGELOG.md"
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.8", "mypy>=1.13"]
